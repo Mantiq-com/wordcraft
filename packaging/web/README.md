@@ -179,7 +179,41 @@ await wordcraft.execute("ui.hostTheme", { light: { accent: "#885f1a" }, radius: 
 
 Its fields are `{"light"?: {token: "#rrggbb"}, "dark"?: {..}, "radius"?: 0-16, "appearance"?: "light|dark|system", "community"?: bool, "share"?: bool, "hideTabs"?: [tab], "font"?: base64, "fontMedium"?: base64, "fontSemibold"?: base64}`. The tokens map onto the interface palette in camel case; an accent alone also tints the selection, checked buttons and the text on it. `community` and `share` say whether the community button and the Share button show, `hideTabs` names ribbon tabs to hide (`"Zotero"` is accepted as a legacy alias for the renamed `"Citations"` tab), and the fonts are the regular, medium and semibold interface faces as TTF, OTF, WOFF or WOFF2 files. The look lasts for the visit and is never saved with the preferences; `{}` returns to WordCraft's own.
 
-## Fork source and remaining extensions
+## Upstream update of 2026-12-03
+
+The fork tracks [upstream `main` at `2094505e3aa3a1535b24ba4500ecf3fcd8c2cc9b`](https://github.com/storytold/wordcraft/commit/2094505e3aa3a1535b24ba4500ecf3fcd8c2cc9b),
+retrieved on 2026-12-03. The latest stable release remains
+[v0.19.1](https://github.com/storytold/wordcraft/releases/tag/v0.19.1)
+(`5d658dc033f3139926839bffd6ae0eef558c210c`), cut from the pre-UI-port
+branch. The selected main branch still declares workspace version `0.18.1`.
+The three host extensions below remain necessary. The merge preserves
+upstream's expanded comparison of notes and media while accepting document
+bytes, and retains the host's Share button visibility with upstream's new
+ribbon styling.
+
+The local `wordcraft-web-0.18.1.zip` built from
+`1427800bef16aafb643632610082de60724ef7a8` using Rust
+`1.102.0-nightly (852931e6d 2026-12-01)`, Trunk `0.22.2`,
+wasm-bindgen `0.2.129`, craft-i18n `217f4130d7d3dbb21a160f23f6b0021918906cc0`
+and the release workflow's craft-fonts `b076417b5880bd4154bd22f00695b1d28c6bea83`.
+Its SHA-256 is `44dce79a1fc3c522b6acfb7aa5667ab2464e123cbdb632d44eea84527985df53`.
+The served Wasm hash
+`33877f3adb1c78dbc93870de46f6937ff5e31805a34184918224a80d463f3e3c`
+matches the file inside that archive. The build warns about missing embedded
+CJK interface faces in the pinned font input, as the previous build did.
+
+Hosted Chrome checks under a same-origin content policy passed DOCX
+creation, open, undo/redo, Save As and ordinary save, reopen, comparison and
+combination by bytes, PDF export, read-only protection, origin/source
+validation, and disposal. Tracked changes and comments in the saved DOCX XML
+kept the requested per-command authors, and a failed authored command did
+not change the session's author. The host's palette, radius, font, hidden
+buttons and tabs were exercised, and the theme reset succeeded. Both this
+build and `host-theme-5` opened each other's synthetic DOCX files including
+tracked changes. No external requests, console errors, page exceptions or
+missing resources were observed. The archive is not yet published.
+
+## Previous fork source and remaining extensions
 
 This fork incorporates upstream `main` at
 [`62391d8aa3884f0a04da5285e5f7f244c35fa1a0`](https://github.com/storytold/wordcraft/commit/62391d8aa3884f0a04da5285e5f7f244c35fa1a0),
