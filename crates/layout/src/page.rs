@@ -65,6 +65,10 @@ pub(crate) struct PageBuilder<'a> {
     /// Per page: how many items were inserted at the front of its list (behind the text), so a
     /// [`Snap`] can take them out again.
     pub(crate) behind: Vec<usize>,
+    /// Per page: the items of its floating objects that are not behind the text (indices counted
+    /// after the items behind it), drawn over all of its text once it is laid out
+    /// ([`PageBuilder::raise_front`]).
+    pub(crate) front: Vec<Vec<std::ops::Range<usize>>>,
     /// The bottom of the tallest column on the current page before the current one.
     pub(crate) max_y: f32,
     /// The bottom of the lowest line or table row placed on the current page (without the space
@@ -85,6 +89,9 @@ pub(crate) struct PageBuilder<'a> {
     /// Top of the footer of the pages being started: a footer reaching above the bottom margin
     /// pushes the body up (`f32::MAX`: no footer).
     pub(crate) foot_top: f32,
+    /// How low the last line's leading may reach on the current page: the bottom margin, or the
+    /// top of a footer reaching above it (set as the page starts, from that page's footer).
+    pub(crate) leading_floor: f32,
     /// The wrap areas pages start with ([`EarlyFloats`]) ...
     pub(crate) early: &'a EarlyFloats,
     /// ... and how many of the current page's `excl` they are (its first ones).
@@ -303,11 +310,31 @@ impl PageBuilder<'_> {
         }
         self.pages.pop();
         self.behind.pop();
+        self.front.pop();
         self.number = self.number.saturating_sub(1);
         self.after_break_mark = false;
         // The page before was aligned when it was left: nothing on it moves again.
         self.page_items_start = self.pages.last().map_or(0, |p| p.items.len());
         true
+    }
+    /// Draw each page's floating objects that are not behind the text over all of its text, in
+    /// their own order: Word draws them on top, and the shading, borders and lines of the
+    /// paragraphs and tables after their anchor would otherwise cover them (#5534). Once all
+    /// pages are laid out, so going back to a [`Snap`] still finds the items where they went.
+    /// Their place in reading order stays in [`Page::reading`].
+    pub(crate) fn raise_front(&mut self) {
+        for ((pg, ranges), behind) in self.pages.iter_mut().zip(&mut self.front).zip(&self.behind) {
+            if ranges.is_empty() {
+                continue;
+            }
+            let mut raised = vec![false; pg.items.len()];
+            for r in ranges.drain(..) {
+                let (start, end) = (r.start.saturating_add(*behind), r.end.saturating_add(*behind));
+                raised.get_mut(start..end.min(pg.items.len())).into_iter().flatten().for_each(|f| *f = true);
+            }
+            let (top, under): (Vec<_>, Vec<_>) = std::mem::take(&mut pg.items).into_iter().zip(raised).enumerate().partition(|(_, (_, up))| *up);
+            (pg.reading, pg.items) = under.into_iter().chain(top).map(|(at, (it, _))| (at, it)).unzip();
+        }
     }
     /// Finish the current page: the lines between its columns, its vertical alignment and its
     /// footnotes, placed with the section state in effect (margins, gutter, separators).
@@ -335,6 +362,7 @@ impl PageBuilder<'_> {
         self.number = self.restart_at.take().unwrap_or_else(|| self.number.saturating_add(1));
         let (w, h) = if self.web { (s.page_w, f32::MAX / 4.0) } else { (s.page_w, s.page_h) };
         let bottom = self.body_bottom(body_top);
+        self.leading_floor = (s.page_h - s.margin_bottom).min(self.foot_top);
         let body = Rect::new(s.margin_left + s.gutter, body_top, s.text_width(), (bottom - body_top).max(36.0));
         let mut decor = Vec::new();
         if !self.web {
@@ -345,6 +373,7 @@ impl PageBuilder<'_> {
         self.page_valign = s.valign;
         self.pages.push(Page { w, h, section: self.sect_idx, number: self.number, body, first_block, items: decor, ..Default::default() });
         self.behind.push(0);
+        self.front.push(Vec::new());
         self.col = 0;
         self.cols = s.column_boxes();
         self.top = body_top;
@@ -411,6 +440,13 @@ impl PageBuilder<'_> {
         {
             self.bottom = self.bottom.min(self.top + h);
         }
+    }
+    /// Whether the body ends at the bottom margin, or at the top of a footer that reaches above
+    /// it: the page's last multiple-spaced line may leave its leading there (see `fit_height`).
+    /// Word lets it run past the footer's top as into the margin, whatever the footer holds (a
+    /// page number, several lines of text, an empty paragraph): only the text has to end above it.
+    pub(crate) fn at_margin(&self) -> bool {
+        self.bottom >= self.leading_floor - 0.01
     }
     /// The bottom of the body on a page started with its body at `body_top`: a footer taller than
     /// the bottom margin pushes it up (Word: no gap), leaving it at least a little room.
