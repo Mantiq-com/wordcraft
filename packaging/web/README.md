@@ -191,7 +191,7 @@ upstream's expanded comparison of notes and media while accepting document
 bytes, and retains the host's Share button visibility with upstream's new
 ribbon styling.
 
-The local `wordcraft-web-0.18.1.zip` built from
+The local `wordcraft-web-0.18.1.zip` was built from
 `1427800bef16aafb643632610082de60724ef7a8` using Rust
 `1.102.0-nightly (852931e6d 2026-12-01)`, Trunk `0.22.2`,
 wasm-bindgen `0.2.129`, craft-i18n `217f4130d7d3dbb21a160f23f6b0021918906cc0`
@@ -212,6 +212,23 @@ buttons and tabs were exercised, and the theme reset succeeded. Both this
 build and `host-theme-5` opened each other's synthetic DOCX files including
 tracked changes. No external requests, console errors, page exceptions or
 missing resources were observed. The archive is not yet published.
+
+`cargo xtask ci` passed formatting and stopped at the all-targets Clippy
+gate under the current nightly: 39 unnecessary `.to_string()` diagnostics
+and one empty line after a doc comment, all in engine tests. The reported
+lines are identical to the selected upstream revision; no fork-only
+test or assertion was changed to make the gate pass.
+
+The native test stage (`cargo xtask test`) stopped at the two continuous-view
+Page Up/Page Down failures. Re-running its workspace nextest selection with
+`--no-fail-fast` completed 6,148 tests: 6,139 passed and nine failed, with six
+skipped. All nine failures were reproduced on unmodified upstream
+`2094505e3aa3a1535b24ba4500ecf3fcd8c2cc9b`: the two navigation tests, a
+symbol thumbnail sizing assertion, four native GPU-rendering tests without
+an available adapter, and two update-check tests. The latter expect a stub
+call or a failed update check, whereas the local updater reports `Managed`.
+The separate interface translation audit and later CI stages did not run.
+The browser archive is a candidate; the full native gate is not green.
 
 ## Previous fork source and remaining extensions
 
