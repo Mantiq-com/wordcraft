@@ -179,6 +179,110 @@ await wordcraft.execute("ui.hostTheme", { light: { accent: "#885f1a" }, radius: 
 
 Its fields are `{"light"?: {token: "#rrggbb"}, "dark"?: {..}, "radius"?: 0-16, "appearance"?: "light|dark|system", "community"?: bool, "share"?: bool, "hideTabs"?: [tab], "font"?: base64, "fontMedium"?: base64, "fontSemibold"?: base64}`. The tokens map onto the interface palette in camel case; an accent alone also tints the selection, checked buttons and the text on it. `community` and `share` say whether the community button and the Share button show, `hideTabs` names ribbon tabs to hide (`"Zotero"` is accepted as a legacy alias for the renamed `"Citations"` tab), and the fonts are the regular, medium and semibold interface faces as TTF, OTF, WOFF or WOFF2 files. The look lasts for the visit and is never saved with the preferences; `{}` returns to WordCraft's own.
 
+## Upstream update of 2026-12-11
+
+The fork merges [upstream `main` at `56d7f3a0947cefc53e4d79c080929b76865f1523`](https://github.com/storytold/wordcraft/commit/56d7f3a0947cefc53e4d79c080929b76865f1523),
+retrieved on 2026-12-11 at 02:56 UTC. The previous fork build, `host-theme-7`
+(`b331ed696dc289b0ae2033ececc5d05463a898eb`), merged upstream `main` at
+`5b2602c1749e15a1ca3c83fef5d2017aa4ab5b2c`. The latest stable release is
+[v0.21.0](https://github.com/storytold/wordcraft/releases/tag/v0.21.0)
+(`261c6192c03d90fe6de6ca2ccd4beae37f865159`), cut on a release branch. The
+selected `main` commit also declares workspace version `0.21.0` and contains
+later changes. The fork continues to track upstream `main`.
+
+The merge conflicted only in `docs/mcp.md`. The `execute` row keeps the fork's
+`author` note and takes upstream's new `insert_table` wording. Upstream's MCP
+`execute` tool still sends `engine.execute` with the command and its
+parameters; the fork's version adds `author` to the same request. Upstream
+changed nothing under `apps/wordcraft-web`. In the browser build, File › Save
+As › Browse now runs `file.saveAs` (`baef0db46f`), which the parent bridge
+already answers.
+
+The three extensions remain necessary, because upstream still has none of them
+at the selected commit:
+
+| Extension | Upstream at `56d7f3a` |
+|---|---|
+| Per-command `author` on `engine.execute` | `crates/engine/src/session.rs` has no per-request author, so commands sign with the session's author. |
+| `data` and `originalData` on `review.compare` and `review.combine` | `crates/engine/src/cmd/tools/compare.rs` opens both documents from paths. |
+| `ui.hostTheme` | `crates/ui-egui/src/app/commands.rs` has no host theme command, and `crates/ui-egui/src/theme/host.rs` does not exist. |
+
+The requirements for removing each extension are unchanged; see
+[Previous fork source and remaining extensions](#previous-fork-source-and-remaining-extensions).
+
+### Build of the 2026-12-11 archive
+
+`packaging/web/package.sh` built `wordcraft-web-0.21.0.zip` from
+`e0d13971d4492e4d4a78796c1701c5e7139dc760` with Rust
+`1.102.0-nightly (3839a756d 2026-12-08)`, Trunk `0.22.2`, wasm-bindgen
+`0.2.129` (from `Cargo.lock`), `wasm-opt` version 133, craft-i18n
+`02f5956811881daad9ea25c87501671b1e140a97` (`craft-i18n.rev`) and the release
+workflow's craft-fonts `b076417b5880bd4154bd22f00695b1d28c6bea83`. The archive
+holds 30 files (42 MB) and has SHA-256
+`fb13248c26ca24c78c8b99f817cc9c13110d24986717cca3fa527b31515e1d3e`. It serves
+`wordcraft-web-ca99eacfe9e14aca_bg.wasm`, SHA-256
+`6ac8372f6505c622acc19e42759d6bfe14c1479170063b5e1a9f09f4cb9fd20d`. As with the
+previous builds, the build warns that the pinned font input has no CJK
+interface face.
+
+### Native validation on the 2026-12-11 source
+
+Each stage of `cargo xtask ci` ran separately, with the toolchain and inputs
+above, on the fork and on unmodified upstream `56d7f3a`. The results are the
+same on both:
+
+- `cargo fmt --all -- --check`, `cargo xtask i18n-report`, `cargo xtask language`,
+  `cargo xtask assets`, `cargo xtask layers` and `cargo xtask wasm` pass.
+- `cargo clippy --workspace --all-targets --keep-going -- -D warnings` reports
+  53 errors at the same places. None is in a line the fork adds. In
+  `crates/engine/src/tests.rs`, the fork's added module declaration moves the
+  reported lines down by one.
+- `cargo test --workspace --doc --no-fail-fast` passes 3 doctests and fails 1.
+  The `compile_fail` example on `grades::Findings` expects error E0596; this
+  compiler reports E0594.
+- `cargo nextest run --workspace --lib --bins --tests --no-fail-fast`, without
+  the interface translation audit as in `cargo xtask test`, fails the same nine
+  tests: two Lao PDF text extraction tests, four GPU rendering tests on a host
+  without an adapter, `previews::tests::symbol_thumbnails_read_in_the_strips_real_tiles`,
+  and two tests that expect the update check to go through its stub
+  (`i18n::audit::runtime_data_is_exempt_and_wording_is_not` and
+  `updates_ui::tests::with_the_self_update_off_a_check_finds_nothing_and_says_why`).
+  The fork ran 7,108 tests and 7,099 passed; upstream ran 7,097 and 7,088
+  passed. The 11 additional tests are the fork's own, and they pass.
+
+Because `cargo xtask ci` stops at its first failing step, the full gate is not
+green on either source.
+
+### Browser validation on the 2026-12-11 source
+
+Headless Chrome `158.0.8127.107` on Linux loaded the archive in a frame of a
+parent page through the `?host=parent` bridge. The content policy allowed only
+the page's own origin, and every other host name failed to resolve. These
+checks passed:
+
+- DOCX creation, undo and redo, Save As (6,962 bytes, `saveAs: true`), ordinary
+  Save (9,012 bytes, `saveAs: false`), and reopening with the tracked change.
+- In the saved DOCX, tracked insertions are signed by `Revision Assistant`,
+  comments by `Review Assistant` and by the session author `Local Reviewer`. A
+  failing authored command left the session's author unchanged.
+- `review.compare` and `review.combine` accepted both documents as bytes and
+  reported one change each. The compared DOCX holds insertions and deletions
+  signed by `Compare Author`.
+- PDF export (`%PDF-1.7`, 10,063 bytes), refusal of an edit in a read-only
+  document, and spoofed messages being ignored.
+- `ui.hostTheme` with a dark appearance, accent `#885f1a`, an 8 pt corner
+  radius, a host TTF interface font, hidden community and Share buttons, and
+  `hideTabs: ["Zotero", "Developer"]`, checked on a screenshot. `{}` restored
+  the default appearance, buttons and tabs on a second screenshot.
+- Disposal cleared the frame, and later requests were refused.
+- The previous build, `host-theme-7`, opened the reviewed and the compared
+  documents with their changes (1 and 2). The new build reopened the document
+  that `host-theme-7` saved, with its 2 changes.
+
+There were no external requests, console errors, page exceptions or missing
+resources. These checks do not cover a host's storage, autosave
+acknowledgements or permissions.
+
 ## Upstream update of 2026-12-03
 
 The fork tracks [upstream `main` at `2094505e3aa3a1535b24ba4500ecf3fcd8c2cc9b`](https://github.com/storytold/wordcraft/commit/2094505e3aa3a1535b24ba4500ecf3fcd8c2cc9b),
