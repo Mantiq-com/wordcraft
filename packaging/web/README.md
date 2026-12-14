@@ -179,6 +179,63 @@ await wordcraft.execute("ui.hostTheme", { light: { accent: "#885f1a" }, radius: 
 
 Its fields are `{"light"?: {token: "#rrggbb"}, "dark"?: {..}, "radius"?: 0-16, "appearance"?: "light|dark|system", "community"?: bool, "share"?: bool, "hideTabs"?: [tab], "font"?: base64, "fontMedium"?: base64, "fontSemibold"?: base64}`. The tokens map onto the interface palette in camel case; an accent alone also tints the selection, checked buttons and the text on it. `community` and `share` say whether the community button and the Share button show, `hideTabs` names ribbon tabs to hide (`"Zotero"` is accepted as a legacy alias for the renamed `"Citations"` tab), and the fonts are the regular, medium and semibold interface faces as TTF, OTF, WOFF or WOFF2 files. The look lasts for the visit and is never saved with the preferences; `{}` returns to WordCraft's own.
 
+## Upstream update of 2026-12-14
+
+The fork tracks [upstream main at `d7e82dd03fac450eab02ca8bd37d2ca13203079a`](https://github.com/storytold/wordcraft/commit/d7e82dd03fac450eab02ca8bd37d2ca13203079a).
+The latest stable release on 2026-12-14 was [v0.21.0](https://github.com/storytold/wordcraft/releases/tag/v0.21.0)
+(`261c6192c03d90fe6de6ca2ccd4beae37f865159`). The two branches have the
+same version number. Use the commit to identify the source.
+
+| Fork change | Why the browser still needs it | When to remove it |
+| --- | --- | --- |
+| `Session::request_author`, command handlers and MCP | Upstream uses the session author. The page signs each tracked edit and comment independently. | Verify the requested author in DOCX and restoration of the session author after successful and failed commands. |
+| `open_compared` in `crates/engine/src/cmd/tools/compare.rs` | Upstream changed how it compares formatted runs but still opens both documents by path. The frame receives bytes. | Compare and combine two in-memory DOCX files, then verify authors, insertions and deletions in the saved document. |
+| `ui.hostTheme`, font loading and ribbon controls | Upstream has no page command to set and reset the palette, font and visible controls together. | Apply and clear all overrides on the same mounted editor. |
+
+The `host-theme-9` candidate was built from `7065793b7cd002c66de4501b794768a630a37f70`
+with `bash packaging/web/package.sh`, Rust `1.102.0-nightly (cb1dc3302 2026-12-11)`,
+Trunk 0.22.2, wasm-bindgen 0.2.129 and wasm-opt 133. The release inputs were
+craft-i18n `02f5956811881daad9ea25c87501671b1e140a97` and craft-fonts
+`b076417b5880bd4154bd22f00695b1d28c6bea83`. The ZIP includes all 13 font
+licenses. The build reports missing CJK interface glyphs with these inputs.
+
+- `wordcraft-web-0.21.0.zip` SHA-256 `52802afb0f16b55aec711b590714e546d32b220b1d08ffcbe3fccf26c2976f1e`
+- `wordcraft-web-b5f97e6fee437182_bg.wasm` SHA-256 `211f857312062b5a6856b6ef02d9dc4e00d6caeec824d2494a6cca17533b9720`
+
+In Chrome 159, the same-origin sandboxed iframe passed two runs with a
+click in each loaded frame and external requests blocked. Creation, undo,
+redo, Save As, ordinary save, review and comparison from bytes, PDF export,
+read-only refusal, forged message rejection, theme changes and disposal
+passed. The DOCX parts contained the requested authors and tracked changes.
+`host-theme-8` (`e0d13971d4492e4d4a78796c1701c5e7139dc760`) opened both
+saved documents. The candidate reopened its resaved comparison with both
+changes intact. Without a click, Chrome reported a
+`focus-without-user-activation` policy violation at startup in both builds.
+
+### Native validation on the 2026-12-14 source
+
+The candidate and an unmodified checkout of `d7e82dd03` passed formatting.
+`cargo xtask ci` stopped at Clippy on both. The individual checks for assets,
+layers, language, translations and WebAssembly passed on both.
+
+- `cargo clippy --workspace --all-targets --keep-going -- -D warnings`
+  reported the same 53 diagnostics, starting with
+  `crates/validate/src/evidence_audit_tests.rs:1893`. The module declaration
+  for `request_author` moves seven locations in `crates/engine/src/tests.rs`
+  down one line.
+- `cargo xtask test` stopped at the Lao PDF cases. The complete run with
+  `cargo nextest run --workspace --lib --bins --tests --no-fail-fast` passed
+  7,271 of 7,276 tests here and 7,260 of 7,265 upstream. All 11 tests added
+  by the fork passed. The same five tests failed on each checkout.
+  Lao text extraction lost characters at `crates/pdf/src/tests.rs:4866`
+  and `:4900`, the equals sign was too small at
+  `crates/ui-egui/src/previews/tests.rs:72`, and the update checks failed
+  at `crates/ui-egui/src/i18n/audit.rs:413` and
+  `crates/ui-egui/src/updates_ui.rs:222`.
+- `cargo test --workspace --doc --no-fail-fast` passed three examples on
+  each checkout. At `crates/validate/src/grades.rs:105` the compiler returned
+  E0594 where the example requires E0596.
+
 ## Upstream update of 2026-12-11
 
 The fork merges [upstream `main` at `56d7f3a0947cefc53e4d79c080929b76865f1523`](https://github.com/storytold/wordcraft/commit/56d7f3a0947cefc53e4d79c080929b76865f1523),
