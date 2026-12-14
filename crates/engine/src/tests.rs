@@ -26,12 +26,14 @@ mod normal_template;
 mod page_number_formats_in_lists;
 mod para_tools;
 mod paragraph_sort;
+mod paste_line_breaks;
 mod paste_table_in_cell;
 mod request_author;
 mod revision_checks;
 mod similar;
 mod table_sort;
 mod typing;
+mod unbold_pasted;
 mod wordart;
 
 /// True, after saying so on stderr, when this build lacks the Language data the proofing tests
@@ -9497,6 +9499,74 @@ fn styles_modify_checks_numeric_text_fill_tags() {
     }
 }
 
+#[test]
+fn styles_modify_accepts_every_serialized_text_fill_variant_with_all_fields() {
+    use wordcraft_doc::Rgb;
+    use wordcraft_doc::wordart::{GradStop, TextEffects, TextFill};
+
+    for variant in [
+        TextFill::None,
+        TextFill::Solid { color: Rgb(10, 20, 30), transparency: 15.0 },
+        TextFill::Gradient {
+            stops: vec![
+                GradStop { pos: 0.0, color: Rgb(1, 2, 3), transparency: 5.0 },
+                GradStop { pos: 100.0, color: Rgb(4, 5, 6), transparency: 25.0 },
+            ],
+            angle: 135.0,
+        },
+    ] {
+        let mut s = s();
+        let effects = TextEffects { fill: Some(variant.clone()), ..Default::default() };
+        let payload = serde_json::to_value(&effects).unwrap();
+        s.run("styles.modify", &json!({"style": "Heading1", "chr": {"textEffects": payload}})).unwrap();
+        let got = s.doc.styles.get("Heading1").unwrap().chr.text_effects.as_ref().unwrap().fill.clone().unwrap();
+        assert_eq!(got, variant);
+    }
+}
+
+#[test]
+fn styles_modify_numeric_text_fill_tags_match_decoder_and_reject_unknown_fields() {
+    use wordcraft_doc::Rgb;
+    use wordcraft_doc::wordart::{GradStop, TextFill};
+
+    let samples = [
+        TextFill::None,
+        TextFill::Solid { color: Rgb(10, 20, 30), transparency: 15.0 },
+        TextFill::Gradient { stops: vec![GradStop { pos: 0.0, color: Rgb(1, 2, 3), transparency: 5.0 }], angle: 135.0 },
+    ];
+
+    let mut matched = Vec::new();
+    for index in 0..samples.len() as u64 {
+        let mut decoded_sample = None;
+        for sample in &samples {
+            let mut obj = serde_json::to_value(sample).unwrap().as_object().unwrap().clone();
+            obj.insert("type".to_string(), json!(index));
+            let mut s_ok = s();
+            if s_ok.run("styles.modify", &json!({"style": "Heading1", "chr": {"textEffects": {"fill": serde_json::Value::Object(obj)}}})).is_ok() {
+                let got = s_ok.doc.styles.get("Heading1").unwrap().chr.text_effects.as_ref().unwrap().fill.clone().unwrap();
+                if std::mem::discriminant(&got) == std::mem::discriminant(sample) {
+                    assert_eq!(got, *sample);
+                    decoded_sample = Some(sample);
+                    break;
+                }
+            }
+        }
+        let sample = decoded_sample.unwrap_or_else(|| panic!("numeric tag {index} did not decode to any TextFill variant"));
+        matched.push(std::mem::discriminant(sample));
+
+        let mut obj = serde_json::to_value(sample).unwrap().as_object().unwrap().clone();
+        obj.insert("type".to_string(), json!(index));
+        obj.insert("bogus".to_string(), json!(1));
+        let mut s_err = s();
+        let before = s_err.doc.styles.get("Heading1").unwrap().clone();
+        let err =
+            s_err.run("styles.modify", &json!({"style": "Heading1", "chr": {"textEffects": {"fill": serde_json::Value::Object(obj)}}})).unwrap_err();
+        assert!(matches!(err, crate::CmdError::Params(ref detail) if detail.contains("unknown field") && detail.contains("bogus")), "{err:?}");
+        assert_eq!(s_err.doc.styles.get("Heading1"), Some(&before));
+    }
+    assert_eq!(matched.len(), samples.len());
+}
+
 /// #865: `styles.modify` takes a colour the way `format.color` does (`RRGGBB`, `#RRGGBB`, `auto`),
 /// still reads the serialized forms, and rejects a bad colour without touching the style.
 #[test]
@@ -18121,4 +18191,25 @@ fn a_checked_save_writes_only_over_the_file_it_expects() {
     let stamp = crate::io::save_text_path_checked(&path, "mine", Some(stamp)).unwrap();
     assert_eq!(crate::io::file_stamp(&path), Some(stamp));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// #5345: a picture copied in one session and pasted into another (so its internal clipboard is
+/// out of reach) comes through the HTML Copy returns, with its bytes, not as a dropped image.
+#[test]
+fn a_copied_picture_pastes_into_another_session_from_the_copy_html() {
+    let mut a = Session::new(wordcraft_doc::Document::new());
+    run(&mut a, "insert.picture", json!({"data": cmd::insert::base64_encode(&tiny_png())}));
+    run(&mut a, "select.all", json!({}));
+    let copied = run(&mut a, "edit.copy", json!({}));
+    let html = copied["html"].as_str().unwrap_or_default().to_string();
+    assert!(html.contains("data:image/png;base64,"), "the copy's HTML carries the picture: {html:.200}");
+    let mut b = Session::new(wordcraft_doc::Document::new());
+    run(&mut b, "edit.paste", json!({"html": html, "text": ""}));
+    assert_eq!(b.doc.media.len(), 1, "the picture came over with its bytes");
+    let key = b.doc.media.keys().next().unwrap().clone();
+    let found = b.doc.body.iter().any(|blk| match &**blk {
+        wordcraft_doc::Block::Para(p) => p.objects.iter().any(|o| matches!(o, wordcraft_doc::InlineObject::Image { media, .. } if *media == key)),
+        _ => false,
+    });
+    assert!(found, "a paragraph shows the pasted picture");
 }
