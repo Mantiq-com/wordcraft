@@ -16028,6 +16028,28 @@ fn compare_reads_both_documents_from_bytes() {
     assert!(s.run("review.compare", &bad).is_err());
 }
 
+/// Combine takes both documents as bytes too: accepting every change gives the revised text, and
+/// rejecting every change gives the original one.
+#[test]
+fn combine_reads_both_documents_from_bytes() {
+    let docx = |text: &str| {
+        let bytes = crate::io::save_bytes("x.docx", &wordcraft_doc::Document::from_text(text)).unwrap();
+        crate::cmd::insert::base64_encode(&bytes)
+    };
+    let documents = json!({
+        "original": "no-such-dir/original.docx",
+        "originalData": docx("The term is 30 days."),
+        "path": "no-such-dir/revised.docx",
+        "data": docx("The term is 45 days."),
+    });
+    for (answer, expected) in [("review.acceptAll", "The term is 45 days."), ("review.rejectAll", "The term is 30 days.")] {
+        let mut s = Session::new(wordcraft_doc::Document::from_text("Current document."));
+        run(&mut s, "review.combine", documents.clone());
+        run(&mut s, answer, json!({}));
+        assert_eq!(text(&s), expected, "{answer}");
+    }
+}
+
 /// A rejected comparison leaves the current document and its snapshots together.
 #[test]
 fn a_rejected_comparison_keeps_the_current_versions() {
