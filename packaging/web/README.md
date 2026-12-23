@@ -94,7 +94,7 @@ downloading them. The two sides talk `postMessage` with plain window messages th
 |---|---|---|
 | `wordcraft:ready` | app → page | `version`, `appVersion`: the app is running and listening; send a file now |
 | `wordcraft:open` | page → app | `name`, `bytes` (an `ArrayBuffer` or `Uint8Array`): open like File › Open |
-| `wordcraft:save` | app → page | `name`, `saveAs`, `bytes` (a transferred `ArrayBuffer`): every file the app would otherwise download (Save, Save As, Export as PDF, Export Page as PNG). The page stores it and reports failures itself. `saveAs` says whether the file becomes the document's file: `false` after Save (the page's own file, written under its name) and for exports that are only copies (PDF, Markdown, plain text); `true` after Save As and for exports to a format that keeps everything (.docx, .odt, .rtf), after which the next Save carries that name with `false` |
+| `wordcraft:save` | app → page | `name`, `saveAs`, `bytes` (a transferred `ArrayBuffer`): every file the app would otherwise download (Save, Save As, Export as PDF, Export Page as PNG). The page stores it and reports failures itself. `saveAs` says whether the file becomes the document's file: `false` after Save (the page's own file, written under its name) and for copies (every export, and Save As to PDF, HTML, Markdown or plain text); `true` after Save As to a format that keeps everything (.docx, .odt, .rtf) and after Save of a `.md`, `.txt` or `.html` document, which goes to a new `.docx`. After `true` the next Save carries that name with `false` |
 | `wordcraft:dirty` | app → page | `dirty`: unsaved changes appeared or went away |
 | `wordcraft:failed` | app → page | `error`: the app couldn't start (no WebGPU or WebGL2, for example) |
 
@@ -206,13 +206,63 @@ which declares version 0.22.0. The latest stable release on 2026-12-23 was
 Two upstream changes alter the `wordcraft:save` messages that a framing page receives:
 
 - File › Export, and the format list on File › Print, now save copies
-  ([`90ffa3534`](https://github.com/storytold/wordcraft/commit/90ffa3534)). A `.docx`, `.odt` or
-  `.rtf` export arrives with `saveAs: false`, where earlier builds sent `true`, and its name always
-  differs from the opened file's. Store a file with another name as a new file, whatever `saveAs`
-  says.
+  ([`90ffa3534`](https://github.com/storytold/wordcraft/commit/90ffa3534)). The file arrives with
+  `saveAs: false`, also for `.docx`, `.odt` and `.rtf`, and its name always differs from the opened
+  file's, as in `report (1).docx`. Store a file with another name as a new file, whatever `saveAs`
+  says. In `host-theme-9` the same clicks on File › Export sent no file.
 - Save of a document opened as `.md`, `.txt` or `.html` goes to a new `.docx` with `saveAs: true`
   ([`d0142adff`](https://github.com/storytold/wordcraft/commit/d0142adff)). Earlier builds sent the
   opened name back with a copy that had lost its formatting.
+
+The app ignores a file that `wordcraft:open` brings while one of its dialogs is open, and the page
+gets no message about it. This also holds for `host-theme-9`. The box "Get the Missing Fonts" opens
+by itself for a document that names a font WordCraft can offer to download. To replace the open
+document, a page can run the command `file.open` with the name as `path` and the bytes in base64 as
+`data`. The command opens the file even then, and it answers.
+
+The `host-theme-10` candidate was built from `e1b53f949a173e353edd7ee3ba590a047c6b2726`
+with `bash packaging/web/package.sh`, Rust 1.99.1, Trunk 0.22.3, wasm-bindgen 0.2.129
+and wasm-opt 133. The release inputs were craft-i18n
+`02f5956811881daad9ea25c87501671b1e140a97` and craft-fonts
+`b076417b5880bd4154bd22f00695b1d28c6bea83`, the commits that upstream's workflows use.
+The ZIP includes all 13 font licenses. The build reports missing CJK interface glyphs
+with these inputs, as it did for `host-theme-9`.
+
+- `wordcraft-web-0.22.0.zip` SHA-256 `b6878fc51e1e48cb70a2ee0e7c064c8910131880440bee11a3486b1731a43bf6`
+- `wordcraft-web-20b8e47d15caba19_bg.wasm` SHA-256 `498d5505830801116e6c0a023984700b168f7f7fbad255b185a5830e1196afbd`
+
+In Chrome 159 the candidate ran in a same-origin sandboxed iframe with external
+requests blocked. It passed creation, editing, undo, redo, Save As, ordinary save,
+Ctrl+S, copies as PDF, ODT, RTF, HTML, Markdown and plain text, PDF export with and
+without markup, review by two authors, comparison and combination from bytes, the
+page's theme with a font of its own and its removal. It refused damaged bytes, an
+unknown command, an edit to a protected document and forged messages.
+
+`host-theme-9` ran the steps that create, edit, save and export files beside it. The
+save messages described above were the only differences. `host-theme-9` also opened the
+candidate's DOCX files and saved them again, and the candidate opened the results.
+The table, picture, lists, heading, header, footer, tracked changes and comments
+were kept both ways. No console error, page exception, external request, failed
+request or policy violation occurred. LibreOffice opened the reviewed DOCX and the ODT
+and RTF copies, and Poppler read the PDF.
+
+### Native validation on the 2026-12-23 source
+
+Each command ran on `e1b53f949` and on an unmodified checkout of `971dbbeb8`.
+Formatting, assets, layers, language, translations, WebAssembly and the documentation
+examples passed on both.
+
+- `cargo nextest run --workspace --lib --bins --tests --no-fail-fast` passed 8,134 of
+  8,139 tests here and 8,122 of 8,127 upstream. The same five tests failed on each
+  checkout: `lao_text_extracts_correctly` and
+  `lao_repeated_sara_am_raw_tounicode_has_no_extra_nikhahit` in `wordcraft-pdf`, and
+  `symbol_thumbnails_read_in_the_strips_real_tiles`,
+  `runtime_data_is_exempt_and_wording_is_not` and
+  `with_the_self_update_off_a_check_finds_nothing_and_says_why` in
+  `wordcraft-ui-egui`. All 12 tests added by the fork passed.
+- `cargo clippy --workspace --all-targets --keep-going -- -D warnings` reported the
+  same two needless borrows on both, at `crates/ui-egui/src/canvas/comment_mark.rs:59`
+  and `:65`.
 
 ## Upstream update of 2026-12-14
 
