@@ -190,6 +190,30 @@ await wordcraft.execute("ui.hostTheme", { light: { accent: "#885f1a" }, radius: 
 
 Its fields are `{"light"?: {token: "#rrggbb"}, "dark"?: {..}, "radius"?: 0-16, "appearance"?: "light|dark|system", "community"?: bool, "share"?: bool, "hideTabs"?: [tab], "font"?: base64, "fontMedium"?: base64, "fontSemibold"?: base64}`. The tokens map onto the interface palette in camel case; an accent alone also tints the selection, checked buttons and the text on it. `community` and `share` say whether the community button and the Share button show, `hideTabs` names ribbon tabs to hide (`"Zotero"` is accepted as a legacy alias for the renamed `"Citations"` tab), and the fonts are the regular, medium and semibold interface faces as TTF, OTF, WOFF or WOFF2 files. The look lasts for the visit and is never saved with the preferences; `{}` returns to WordCraft's own.
 
+## Upstream update of 2026-12-23
+
+The fork tracks [upstream main at `971dbbeb8b8025633370b8b4cd14901f5c057bb4`](https://github.com/storytold/wordcraft/commit/971dbbeb8b8025633370b8b4cd14901f5c057bb4),
+which declares version 0.22.0. The latest stable release on 2026-12-23 was
+[v0.21.0](https://github.com/storytold/wordcraft/releases/tag/v0.21.0)
+(`261c6192c03d90fe6de6ca2ccd4beae37f865159`).
+
+| Fork change | Why the browser still needs it | When to remove it |
+| --- | --- | --- |
+| `Session::request_author`, command handlers and MCP | Upstream uses the session author. The page signs each tracked edit and comment independently. | Verify the requested author in DOCX and restoration of the session author after successful and failed commands. |
+| `open_compared` in `crates/engine/src/cmd/tools/compare.rs` | Upstream now lists the parameters of `review.combine` apart from those of `review.compare`. Both commands still open documents by path, and the frame receives bytes. | Compare and combine two in-memory DOCX files, then verify authors, insertions and deletions in the saved document. |
+| `ui.hostTheme`, font loading and ribbon controls | Upstream has no page command to set and reset the palette, font and visible controls together. | Apply and clear all overrides on the same mounted editor. |
+
+Two upstream changes alter the `wordcraft:save` messages that a framing page receives:
+
+- File › Export, and the format list on File › Print, now save copies
+  ([`90ffa3534`](https://github.com/storytold/wordcraft/commit/90ffa3534)). A `.docx`, `.odt` or
+  `.rtf` export arrives with `saveAs: false`, where earlier builds sent `true`, and its name always
+  differs from the opened file's. Store a file with another name as a new file, whatever `saveAs`
+  says.
+- Save of a document opened as `.md`, `.txt` or `.html` goes to a new `.docx` with `saveAs: true`
+  ([`d0142adff`](https://github.com/storytold/wordcraft/commit/d0142adff)). Earlier builds sent the
+  opened name back with a copy that had lost its formatting.
+
 ## Upstream update of 2026-12-14
 
 The fork tracks [upstream main at `d7e82dd03fac450eab02ca8bd37d2ca13203079a`](https://github.com/storytold/wordcraft/commit/d7e82dd03fac450eab02ca8bd37d2ca13203079a).
