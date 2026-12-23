@@ -846,6 +846,23 @@ impl WordApp {
         Ok(json!({"answered": answer}))
     }
 
+    /// `ui.hostTheme`: the look a page that embeds WordCraft gives it for this visit. That is its
+    /// colours, corner radius, fonts, appearance and whether the community/Share buttons or
+    /// selected tabs show. `{}` returns to our own. Never saved with the preferences.
+    fn host_theme_command(&mut self, p: &Value) -> Result<Value, String> {
+        let empty = p.as_object().is_none_or(serde_json::Map::is_empty);
+        let host = if empty { None } else { Some(theme::HostTheme::from_json(p)?) };
+        let set = host.is_some();
+        theme::set_host_theme(host);
+        if let Some(ctx) = self.ctx.clone() {
+            let lang = super::i18n::Lang::from_pref(&self.ui.language);
+            super::fonts::apply_ui_fonts(&ctx, lang);
+            self.host_theme_generation = theme::host_theme_generation();
+            ctx.request_repaint();
+        }
+        Ok(json!({"hostTheme": set, "dark": self.ui_is_dark()}))
+    }
+
     /// Commands that live in the UI layer.
     pub(crate) fn ui_command(&mut self, id: &str, p: &Value) -> Option<Result<Value, String>> {
         let s = |k: &str| p.get(k).and_then(Value::as_str);
@@ -973,28 +990,7 @@ impl WordApp {
                 }
                 json!({"theme": self.ui.theme.code(), "dark": self.ui_is_dark()})
             }
-            "ui.hostTheme" => {
-                // The look a page that embeds WordCraft gives it for this visit: its colours,
-                // corner radius, fonts, appearance and whether the community/Share buttons or
-                // selected tabs show. `{}` returns to our own. Never saved with the preferences.
-                let host = if p.as_object().is_none_or(serde_json::Map::is_empty) {
-                    None
-                } else {
-                    match theme::HostTheme::from_json(p) {
-                        Ok(host) => Some(host),
-                        Err(e) => return Some(Err(e)),
-                    }
-                };
-                let set = host.is_some();
-                theme::set_host_theme(host);
-                if let Some(ctx) = self.ctx.clone() {
-                    let lang = super::i18n::Lang::from_pref(&self.ui.language);
-                    super::fonts::apply_ui_fonts(&ctx, lang);
-                    self.host_theme_generation = theme::host_theme_generation();
-                    ctx.request_repaint();
-                }
-                json!({"hostTheme": set, "dark": self.ui_is_dark()})
-            }
+            "ui.hostTheme" => return Some(self.host_theme_command(p)),
             // The chord Mod+Shift+0 is this command's default; the keymap decides a user's binding.
             "ui.resetInterfaceSize" => return self.ui_command("ui.interfaceSize", &json!({"value": "auto"})),
             "ui.interfaceSize" => {
