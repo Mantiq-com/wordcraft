@@ -25,6 +25,9 @@ pub struct HostTheme {
     pub community: Option<bool>,
     /// Whether the Share button shows: a host that keeps the files itself may hide it.
     pub share: Option<bool>,
+    /// Whether the title bar shows Save and the AutoSave switch: a host with its own Save button
+    /// may hide them. The Save shortcut still works.
+    pub save: Option<bool>,
     /// Ribbon tabs the host hides, by their English names ("Citations", "Developer"; "Zotero" is
     /// accepted as a legacy alias for "Citations").
     pub hidden_tabs: Vec<String>,
@@ -134,6 +137,11 @@ pub fn host_shows_share() -> bool {
     host_theme().as_ref().and_then(|stored| stored.theme.share).unwrap_or(true)
 }
 
+/// Whether the title bar may show Save and the AutoSave switch: a host page can hide them.
+pub fn host_shows_save() -> bool {
+    host_theme().as_ref().and_then(|stored| stored.theme.save).unwrap_or(true)
+}
+
 /// Whether the host page hides the ribbon tab `name`. Accepts "Zotero" as a legacy alias for the
 /// renamed "Citations" tab so existing hosts keep hiding it.
 pub fn host_hides_tab(name: &str) -> bool {
@@ -159,13 +167,13 @@ pub fn set_host_theme(theme: Option<HostTheme>) {
 impl HostTheme {
     /// Read a host theme from its JSON form:
     /// `{"light"?: {token: "#rrggbb" | "#rrggbbaa"}, "dark"?: {..}, "radius"?: 0-16,
-    /// "appearance"?: "light|dark|system", "community"?: bool, "share"?: bool,
+    /// "appearance"?: "light|dark|system", "community"?: bool, "share"?: bool, "save"?: bool,
     /// "hideTabs"?: [string], "font"|"fontMedium"|"fontSemibold"?: base64}`.
     /// Unknown tokens and malformed colours are refused, so a host learns of a typo at once.
     pub fn from_json(v: &serde_json::Value) -> Result<HostTheme, String> {
         let obj = v.as_object().ok_or("the host theme must be an object")?;
         for key in obj.keys() {
-            if !["light", "dark", "radius", "appearance", "community", "share", "hideTabs", "font", "fontMedium", "fontSemibold"]
+            if !["light", "dark", "radius", "appearance", "community", "share", "save", "hideTabs", "font", "fontMedium", "fontSemibold"]
                 .contains(&key.as_str())
             {
                 return Err(format!("unknown host theme field {key:?}"));
@@ -197,6 +205,7 @@ impl HostTheme {
         };
         let community = obj.get("community").and_then(serde_json::Value::as_bool);
         let share = obj.get("share").and_then(serde_json::Value::as_bool);
+        let save = obj.get("save").and_then(serde_json::Value::as_bool);
         let hidden_tabs = match obj.get("hideTabs") {
             None | Some(serde_json::Value::Null) => Vec::new(),
             Some(tabs) => tabs
@@ -208,7 +217,7 @@ impl HostTheme {
         };
         let font = |key: &str| obj.get(key).filter(|v| !v.is_null()).map(|v| host_font(key, v)).transpose();
         let fonts = HostFonts { regular: font("font")?, medium: font("fontMedium")?, semibold: font("fontSemibold")? };
-        Ok(HostTheme { light: palette("light")?, dark: palette("dark")?, radius, appearance, community, share, hidden_tabs, fonts })
+        Ok(HostTheme { light: palette("light")?, dark: palette("dark")?, radius, appearance, community, share, save, hidden_tabs, fonts })
     }
 
     /// Build a framework `ThemeDef` carrying the host's palette and corner radius over the suite

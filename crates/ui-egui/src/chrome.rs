@@ -130,6 +130,12 @@ pub(crate) fn dictionary_problem(lang: &str, unreadable: &Option<(std::path::Pat
 pub(super) const QAT_MENU: [&str; 10] =
     ["file.new", "file.open", "file.save", "file.print", "edit.undo", "edit.redo", "edit.repeat", "review.spelling", "view.readMode", "insert.table"];
 
+/// The Quick Access Toolbar's commands that show: all of the user's, less Save when the host page hides it.
+pub(crate) fn shown_qat(app: &WordApp) -> Vec<String> {
+    let save = crate::theme::host_shows_save();
+    app.session.ribbon.qat().into_iter().filter(|id| save || *id != "file.save").map(str::to_string).collect()
+}
+
 /// Match the toolbar's enabled state for keyboard activation too.
 pub(crate) fn qat_enabled(ctx: &egui::Context, app: &WordApp, id: &str) -> bool {
     match id {
@@ -327,6 +333,7 @@ impl WordApp {
         self.ui.language.hash(&mut h);
         self.ui.quick_access_toolbar.hash(&mut h);
         self.ui.show_discord.hash(&mut h);
+        self.host_theme_generation.hash(&mut h);
         self.ui.backstage.hash(&mut h);
         self.chrome.title_fit.step().hash(&mut h);
         self.chrome.focus_tick.hash(&mut h);

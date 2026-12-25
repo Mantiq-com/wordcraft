@@ -559,13 +559,11 @@ pub(crate) fn show(ui: &mut Ui, app: &mut WordApp, ribbon: &RibbonOutput<String>
     let sequences = sequences(app.ui.backstage);
     // A hidden toolbar has no badges, and a disabled command's button has none to press.
     let digits: Vec<CommandRef> = if app.ui.quick_access_toolbar {
-        app.session
-            .ribbon
-            .qat()
-            .iter()
+        crate::chrome::shown_qat(app)
+            .into_iter()
             // PLAN: chrome-w8 gives `qat_enabled` a leading `ctx`.
             .filter(|id| crate::chrome::qat_enabled(&ctx, app, id))
-            .map(|id| CommandRef::new(id.to_string()))
+            .map(CommandRef::new)
             .collect()
     } else {
         Vec::new()

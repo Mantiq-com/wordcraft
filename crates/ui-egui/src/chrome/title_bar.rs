@@ -95,10 +95,10 @@ const TITLE_FIT_GAP: f32 = 16.0;
 
 /// AutoSave and the Quick Access Toolbar, at the start of the bar; returns the rect they took.
 fn leading(app: &mut WordApp, ui: &mut Ui) -> Option<egui::Rect> {
-    let switch = autosave(app, ui);
+    let switch = crate::theme::host_shows_save().then(|| autosave(app, ui));
     // Hidden (#1945): neither the buttons nor the … menu; the title centres as before.
     let toolbar = if app.ui.quick_access_toolbar { quick_access(app, ui) } else { None };
-    super::union([Some(switch), toolbar].into_iter().flatten())
+    super::union([switch, toolbar].into_iter().flatten())
 }
 
 /// The AutoSave switch: off and with the reason as its tooltip when AutoSave can't cover the document (#196,
@@ -136,7 +136,7 @@ fn autosave(app: &mut WordApp, ui: &mut Ui) -> egui::Rect {
 /// The user's Quick Access Toolbar commands, then the menu button that customizes it (#376); returns the rect they
 /// took.
 fn quick_access(app: &mut WordApp, ui: &mut Ui) -> Option<egui::Rect> {
-    let ids: Vec<String> = app.session.ribbon.qat().into_iter().map(str::to_string).collect();
+    let ids = super::shown_qat(app);
     let ctx = ui.ctx().clone();
     let mut rects = Vec::new();
     // The buttons are an inspected region, so the keytips badge them.
