@@ -190,6 +190,25 @@ await wordcraft.execute("ui.hostTheme", { light: { accent: "#885f1a" }, radius: 
 
 Its fields are `{"light"?: {token: "#rrggbb"}, "dark"?: {..}, "radius"?: 0-16, "appearance"?: "light|dark|system", "community"?: bool, "share"?: bool, "save"?: bool, "hideTabs"?: [tab], "font"?: base64, "fontMedium"?: base64, "fontSemibold"?: base64}`. The tokens map onto the interface palette in camel case; an accent alone also tints the selection, checked buttons and the text on it. `community` and `share` say whether the community button and the Share button show, `save` whether the title bar shows Save and the AutoSave switch (Ctrl+S saves either way), `hideTabs` names ribbon tabs to hide (`"Zotero"` is accepted as a legacy alias for the renamed `"Citations"` tab), and the fonts are the regular, medium and semibold interface faces as TTF, OTF, WOFF or WOFF2 files. The look lasts for the visit and is never saved with the preferences; `{}` returns to WordCraft's own.
 
+## Upstream update of 2026-12-28
+
+The source for `host-theme-12` includes [upstream main at `9c2d5b45808661bb1cabfd844e313808d4531afa`](https://github.com/storytold/wordcraft/commit/9c2d5b45808661bb1cabfd844e313808d4531afa).
+It still reports 0.22.0. The [v0.22.0 release](https://github.com/storytold/wordcraft/releases/tag/v0.22.0)
+(`e059dd7ec2d5477a367195d7789ad085a39a8368`) has the same source tree as the upstream
+base of [`host-theme-11`](https://github.com/Mantiq-com/wordcraft/releases/tag/host-theme-11).
+Use the release tag and archive checksum to tell the builds apart.
+
+| Fork change | What the page needs | When upstream can replace it |
+| --- | --- | --- |
+| `open_compared` | Upstream reads named documents from disk. The page supplies both documents as bytes. Compare must check the original's tracked-change protection before replacing the open document. | Compare and combine DOCX bytes, verify the saved revisions and refuse a protected original without changing the open document. |
+| `Session::request_author` and the command handlers | Upstream signs edits with the session author. Each caller can sign a single command here. | Check authors in saved changes and comments and the next command's author after success and failure. |
+| `ui.hostTheme`, font loading and ribbon controls | The page supplies fonts and colours and can hide Save, AutoSave, Share, community links and selected tabs. Upstream has no equivalent command. | Apply and clear these settings without changing the saved preferences. |
+
+For the web ZIP, use `bash packaging/web/package.sh` with `CRAFT_FONTS_DIR` at
+`c1db6d1a8ed772191241c3d185e2104be84d8691` and `CRAFT_I18N_DIR` at
+`02f5956811881daad9ea25c87501671b1e140a97`. Set `CRAFT_FONTS_REQUIRED=1` and
+`CRAFT_I18N_REQUIRED=1` so a missing input stops the build.
+
 ## Upstream update of 2026-12-23
 
 The fork tracks [upstream main at `971dbbeb8b8025633370b8b4cd14901f5c057bb4`](https://github.com/storytold/wordcraft/commit/971dbbeb8b8025633370b8b4cd14901f5c057bb4),

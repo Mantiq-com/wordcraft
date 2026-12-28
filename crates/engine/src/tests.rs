@@ -16422,6 +16422,24 @@ fn compare_reads_both_documents_from_bytes() {
     assert!(s.run("review.compare", &bad).is_err());
 }
 
+#[test]
+fn compare_refuses_a_protected_original_from_bytes_without_replacing_the_open_document() {
+    let mut original = wordcraft_doc::Document::from_text("Protected original.");
+    original.settings.protection = Some("trackedChanges".into());
+    let bytes = crate::io::save_bytes("original.docx", &original).unwrap();
+    let mut s = Session::new(wordcraft_doc::Document::from_text("Unrelated open document."));
+    let before = s.doc.clone();
+    let compare = json!({
+        "original": "original.docx",
+        "originalData": crate::cmd::insert::base64_encode(&bytes),
+        "text": "Revised document.",
+    });
+
+    let result = s.run("review.compare", &compare);
+    assert!(matches!(&result, Err(crate::CmdError::Disabled(message)) if message.contains("document protection")), "{result:?}");
+    assert_eq!(s.doc, before);
+}
+
 /// Combine takes both documents as bytes too: accepting every change gives the revised text, and
 /// rejecting every change gives the original one.
 #[test]
